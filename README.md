@@ -40,16 +40,8 @@ https://hexdocs.pm/esaml
 
 ### Getting started
 
-The simplest way to use `esaml` in your app is with the `esaml_cowboy` module. There are two SAML Server Provider (SP) applications included in the repo under `examples` directory.
-
-The application in `examples/sp` directory shows how you can use `esaml` to enabled Single-Sign-On (SSO) in your application. This application enables an endpoint that supports Server Provider metadata request, SAML authentication request as well as the ability to consume the response from IdP.
-
-The second application in `example/sp_with_logout` shows how Single Logout can be enabled. It also shows how you can build a bridge from `esaml` to local application session storage, by generating session cookies for each user that logs in (and storing them in ETS).
-
-### More advanced usage
-
-You can also tap straight into lower-level APIs in `esaml` if `esaml_cowboy` doesn't meet your needs. The `esaml_binding` and `esaml_sp` modules are the interface used by `esaml_cowboy` itself, and contain all the basic primitives to generate and parse SAML payloads.
+The `esaml_binding` and `esaml_sp` modules contain all the basic primitives to generate and parse SAML payloads. Use these to integrate SAML authentication into your application with any HTTP server.
 
 This is particularly useful if you want to implement SOAP endpoints using SAML.
 
-> The Elixir library `Samly` is one such implementation. It dose not use `esaml_cowboy`. Instead it relies on the lower-level APIs and uses Elixir `Plug` and `Cowboy` directly for endpoints/routing.
+> The Elixir library `Samly` is one such implementation that uses these lower-level APIs with Elixir `Plug` for endpoints/routing.
