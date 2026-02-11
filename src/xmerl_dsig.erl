@@ -65,7 +65,7 @@ sign(ElementIn, PrivateKey = #'RSAPrivateKey'{}, CertBin, SigMethod) when is_bin
             case lists:keyfind('id', 2, ElementStrip#xmlElement.attributes) of
                 #xmlAttribute{value = LowId} -> {ElementStrip, LowId};
                 _ ->
-                    NewId = esaml_util:unique_id(),
+                    NewId = esaml_lite_util:unique_id(),
                     Attr = #xmlAttribute{name = 'ID', value = NewId, namespace = #xmlNamespace{}},
                     NewAttrs = [Attr | ElementStrip#xmlElement.attributes],
                     Elem = ElementStrip#xmlElement{attributes = NewAttrs},
@@ -81,7 +81,7 @@ sign(ElementIn, PrivateKey = #'RSAPrivateKey'{}, CertBin, SigMethod) when is_bin
         crypto:hash(HashFunction, unicode:characters_to_binary(CanonXml, unicode, utf8))),
 
     Ns = #xmlNamespace{nodes = [{"ds", 'http://www.w3.org/2000/09/xmldsig#'}]},
-    SigInfo = esaml_util:build_nsinfo(Ns, #xmlElement{
+    SigInfo = esaml_lite_util:build_nsinfo(Ns, #xmlElement{
         name = 'ds:SignedInfo',
         content = [
             #xmlElement{name = 'ds:CanonicalizationMethod',
@@ -113,7 +113,7 @@ sign(ElementIn, PrivateKey = #'RSAPrivateKey'{}, CertBin, SigMethod) when is_bin
     Cert64 = base64:encode_to_string(CertBin),
 
     % and wrap it all up with the signature and certificate
-    SigElem = esaml_util:build_nsinfo(Ns, #xmlElement{
+    SigElem = esaml_lite_util:build_nsinfo(Ns, #xmlElement{
         name = 'ds:Signature',
         attributes = [#xmlAttribute{name = 'xmlns:ds', value = "http://www.w3.org/2000/09/xmldsig#"}],
         content = [

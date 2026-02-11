@@ -1,6 +1,7 @@
-%% esaml - SAML for erlang
+%% esaml_lite - SAML for erlang
 %%
 %% Copyright (c) 2013, Alex Wilson and the University of Queensland
+%% Copyright (c) 2025, WasteNot Technologies Inc.
 %% All rights reserved.
 %%
 %% Distributed subject to the terms of the 2-clause BSD license, see
@@ -11,17 +12,17 @@
 -include_lib("public_key/include/public_key.hrl").
 
 -record(esaml_org, {
-	name = "" :: esaml:localized_string(),
-	displayname = "" :: esaml:localized_string(),
-	url = "" :: esaml:localized_string()}).
+	name = "" :: esaml_lite:localized_string(),
+	displayname = "" :: esaml_lite:localized_string(),
+	url = "" :: esaml_lite:localized_string()}).
 
 -record(esaml_contact, {
 	name = "" :: string(),
 	email = "" :: string()}).
 
 -record(esaml_sp_metadata, {
-	org = #esaml_org{} :: esaml:org(),
-	tech = #esaml_contact{} :: esaml:contact(),
+	org = #esaml_org{} :: esaml_lite:org(),
+	tech = #esaml_contact{} :: esaml_lite:contact(),
 	signed_requests = true :: boolean(),
 	signed_assertions = true :: boolean(),
 	certificate :: binary() | undefined,
@@ -31,18 +32,18 @@
 	logout_location :: string() | undefined}).
 
 -record(esaml_idp_metadata, {
-	org = #esaml_org{} :: esaml:org(),
-	tech = #esaml_contact{} :: esaml:contact(),
+	org = #esaml_org{} :: esaml_lite:org(),
+	tech = #esaml_contact{} :: esaml_lite:contact(),
 	signed_requests = true :: boolean(),
 	certificate :: binary() | undefined,
 	entity_id = "" :: string(),
 	login_location = "" :: string(),
 	logout_location :: string() | undefined,
-	name_format = unknown :: esaml:name_format()}).
+	name_format = unknown :: esaml_lite:name_format()}).
 
 -record(esaml_authnreq, {
-	version = "2.0" :: esaml:version(),
-	issue_instant = "" :: esaml:datetime(),
+	version = "2.0" :: esaml_lite:version(),
+	issue_instant = "" :: esaml_lite:datetime(),
 	destination = "" :: string(),
 	issuer = "" :: string(),
 	name_format = undefined :: undefined | string(),
@@ -54,22 +55,22 @@
 	sp_name_qualifier = undefined :: undefined | string(),
 	name_format = undefined :: undefined | string(),
 	confirmation_method = bearer :: atom(),
-	notonorafter = "" :: esaml:datetime(),
+	notonorafter = "" :: esaml_lite:datetime(),
 	in_response_to = "" :: string()}).
 
 -record(esaml_assertion, {
-	version = "2.0" :: esaml:version(),
-	issue_instant = "" :: esaml:datetime(),
+	version = "2.0" :: esaml_lite:version(),
+	issue_instant = "" :: esaml_lite:datetime(),
 	recipient = "" :: string(),
 	issuer = "" :: string(),
-	subject = #esaml_subject{} :: esaml:subject(),
-	conditions = [] :: esaml:conditions(),
+	subject = #esaml_subject{} :: esaml_lite:subject(),
+	conditions = [] :: esaml_lite:conditions(),
 	attributes = [] :: proplists:proplist(),
 	authn = [] :: proplists:proplist()}).
 
 -record(esaml_logoutreq, {
-	version = "2.0" :: esaml:version(),
-	issue_instant = "" :: esaml:datetime(),
+	version = "2.0" :: esaml_lite:version(),
+	issue_instant = "" :: esaml_lite:datetime(),
 	destination = "" :: string(),
 	issuer = "" :: string(),
 	name = "" :: string(),
@@ -77,28 +78,28 @@
 	sp_name_qualifier = undefined :: undefined | string(),
 	name_format = undefined :: undefined | string(),
 	session_index = "" :: string(),
-	reason = user :: esaml:logout_reason()}).
+	reason = user :: esaml_lite:logout_reason()}).
 
 -record(esaml_logoutresp, {
-	version = "2.0" :: esaml:version(),
-	issue_instant = "" :: esaml:datetime(),
+	version = "2.0" :: esaml_lite:version(),
+	issue_instant = "" :: esaml_lite:datetime(),
 	destination = "" :: string(),
 	issuer = "" :: string(),
-	status = unknown :: esaml:status_code()}).
+	status = unknown :: esaml_lite:status_code()}).
 
 -record(esaml_response, {
-	version = "2.0" :: esaml:version(),
-	issue_instant = "" :: esaml:datetime(),
+	version = "2.0" :: esaml_lite:version(),
+	issue_instant = "" :: esaml_lite:datetime(),
 	destination = "" :: string(),
 	issuer = "" :: string(),
-	status = unknown :: esaml:status_code(),
-	assertion = #esaml_assertion{} :: esaml:assertion()}).
+	status = unknown :: esaml_lite:status_code(),
+	assertion = #esaml_assertion{} :: esaml_lite:assertion()}).
 
 %% state records
 
 -record(esaml_sp, {
-	org = #esaml_org{} :: esaml:org(),
-	tech = #esaml_contact{} :: esaml:contact(),
+	org = #esaml_org{} :: esaml_lite:org(),
+	tech = #esaml_contact{} :: esaml_lite:contact(),
 	key :: #'RSAPrivateKey'{} | undefined,
 	certificate :: binary() | undefined,
 	cert_chain = [] :: [binary()],

@@ -1,17 +1,18 @@
-%% esaml - SAML for erlang
+%% esaml_lite - SAML for erlang
 %%
 %% Copyright (c) 2013, Alex Wilson and the University of Queensland
+%% Copyright (c) 2025, WasteNot Technologies Inc.
 %% All rights reserved.
 %%
 %% Distributed subject to the terms of the 2-clause BSD license, see
 %% the LICENSE file in the root of the distribution.
 
 %% @doc Utility functions
--module(esaml_util).
+-module(esaml_lite_util).
 
 -include_lib("xmerl/include/xmerl.hrl").
 -include_lib("public_key/include/public_key.hrl").
--include("esaml.hrl").
+-include("esaml_lite.hrl").
 
 -export([datetime_to_saml/1, saml_to_datetime/1]).
 -export([start_ets/0, check_dupe_ets/2]).
@@ -27,7 +28,7 @@
 %% @doc Converts various ascii hex/base64 fingerprint formats to binary
 -spec convert_fingerprints([string() | binary()]) -> [binary()].
 convert_fingerprints(FPs) ->
-    FPSources = FPs ++ esaml:config(trusted_fingerprints, []),
+    FPSources = FPs ++ esaml_lite:config(trusted_fingerprints, []),
     lists:map(fun(Print) ->
         if is_list(Print) ->
             case string:tokens(Print, ":") of
@@ -53,7 +54,7 @@ convert_fingerprints(FPs) ->
     end, FPSources).
 
 %% @doc Converts a calendar:datetime() into SAML time string
--spec datetime_to_saml(calendar:datetime()) -> esaml:datetime().
+-spec datetime_to_saml(calendar:datetime()) -> esaml_lite:datetime().
 datetime_to_saml(Time) ->
     {{Y,Mo,D}, {H, Mi, S}} = Time,
     lists:flatten(io_lib:format("~4.10.0B-~2.10.0B-~2.10.0BT~2.10.0B:~2.10.0B:~2.10.0BZ", [Y, Mo, D, H, Mi, S])).
@@ -61,7 +62,7 @@ datetime_to_saml(Time) ->
 %% @doc Converts a SAML time string into a calendar:datetime()
 %%
 %% Inverse of datetime_to_saml/1
--spec saml_to_datetime(esaml:datetime()) -> calendar:datetime().
+-spec saml_to_datetime(esaml_lite:datetime()) -> calendar:datetime().
 saml_to_datetime(Stamp) ->
     StampBin = if is_list(Stamp) -> list_to_binary(Stamp); true -> Stamp end,
     <<YBin:4/binary, "-", MoBin:2/binary, "-", DBin:2/binary, "T",
@@ -227,7 +228,7 @@ do_import_certificate_chain(EncodedCerts, Identifier) ->
     CertChain.
 
 %% @doc Reads IDP metadata from a URL (or ETS memory cache) and validates the signature
--spec load_metadata(Url :: string(), Fingerprints :: [string() | binary()]) -> esaml:idp_metadata().
+-spec load_metadata(Url :: string(), Fingerprints :: [string() | binary()]) -> esaml_lite:idp_metadata().
 load_metadata(Url, FPs) ->
     Fingerprints = convert_fingerprints(FPs),
     case ets:lookup(esaml_idp_meta_cache, Url) of
@@ -239,35 +240,35 @@ load_metadata(Url, FPs) ->
                 ok -> ok;
                 Err -> error(Err)
             end,
-            {ok, Meta = #esaml_idp_metadata{}} = esaml:decode_idp_metadata(Xml),
+            {ok, Meta = #esaml_idp_metadata{}} = esaml_lite:decode_idp_metadata(Xml),
             ets:insert(esaml_idp_meta_cache, {Url, Meta}),
             Meta
     end.
 
 %% @doc Reads IDP metadata from a URL (or ETS memory cache)
--spec load_metadata(Url :: string()) -> esaml:idp_metadata().
+-spec load_metadata(Url :: string()) -> esaml_lite:idp_metadata().
 load_metadata(Url) ->
     case ets:lookup(esaml_idp_meta_cache, Url) of
         [{Url, Meta}] -> Meta;
         _ ->
-            Timeout = application:get_env(esaml, load_metadata_timeout, 15000),
+            Timeout = application:get_env(esaml_lite, load_metadata_timeout, 15000),
             {ok, {{_Ver, 200, _}, _Headers, Body}} = httpc:request(get, {Url, []}, [{autoredirect, true}, {timeout, Timeout}], []),
             {Xml, _} = xmerl_scan:string(Body, [{namespace_conformant, true}]),
-            {ok, Meta = #esaml_idp_metadata{}} = esaml:decode_idp_metadata(Xml),
+            {ok, Meta = #esaml_idp_metadata{}} = esaml_lite:decode_idp_metadata(Xml),
             ets:insert(esaml_idp_meta_cache, {Url, Meta}),
             Meta
     end.
 
 %% @doc Checks for a duplicate assertion using ETS tables in memory on all available nodes.
 %%
-%% This is a helper to be used as a DuplicateFun with esaml_sp:validate_assertion/3.
+%% This is a helper to be used as a DuplicateFun with esaml_lite_sp:validate_assertion/3.
 %% If you aren't using standard erlang distribution for your app, you probably don't
 %% want to use this.
--spec check_dupe_ets(esaml:assertion(), Digest :: binary()) -> ok | {error, duplicate_assertion}.
+-spec check_dupe_ets(esaml_lite:assertion(), Digest :: binary()) -> ok | {error, duplicate_assertion}.
 check_dupe_ets(A, Digest) ->
     Now = erlang:localtime_to_universaltime(erlang:localtime()),
     NowSecs = calendar:datetime_to_gregorian_seconds(Now),
-    DeathSecs = esaml:stale_time(A),
+    DeathSecs = esaml_lite:stale_time(A),
     {ResL, _BadNodes} = rpc:multicall(erlang, apply, [fun() ->
         case (catch ets:lookup(esaml_assertion_seen, Digest)) of
             [{Digest, seen} | _] -> seen;
@@ -345,37 +346,37 @@ build_nsinfo_test() ->
 
 key_load_test() ->
     start_ets(),
-    KeyPath = "../test/selfsigned_key.pem",
+    KeyPath = "test/selfsigned_key.pem",
     Key = load_private_key(KeyPath),
     ?assertEqual([{KeyPath, Key}], ets:lookup(esaml_privkey_cache, KeyPath)).
 
 key_import_test() ->
     start_ets(),
-    {ok, EncodedKey} = file:read_file("../test/selfsigned_key.pem"),
+    {ok, EncodedKey} = file:read_file("test/selfsigned_key.pem"),
     Key = import_private_key(EncodedKey, my_key),
     ?assertEqual([{my_key, Key}], ets:lookup(esaml_privkey_cache, my_key)).
 
 bad_key_load_test() ->
     start_ets(),
-    KeyPath = "../test/bad_data.pem",
+    KeyPath = "test/bad_data.pem",
     ?assertException(error, {badmatch, []}, load_private_key(KeyPath)),
     ?assertEqual([], ets:lookup(esaml_privkey_cache, KeyPath)).
 
 cert_load_test() ->
     start_ets(),
-    CertPath = "../test/selfsigned.pem",
+    CertPath = "test/selfsigned.pem",
     Cert = load_certificate(CertPath),
     ?assertEqual([{CertPath, [Cert]}], ets:lookup(esaml_certbin_cache, CertPath)).
 
 cert_import_test() ->
     start_ets(),
-    {ok, EncodedCert} = file:read_file("../test/selfsigned.pem"),
+    {ok, EncodedCert} = file:read_file("test/selfsigned.pem"),
     Cert = import_certificate(EncodedCert, my_cert),
     ?assertEqual([{my_cert, [Cert]}], ets:lookup(esaml_certbin_cache, my_cert)).
 
 bad_cert_load_test() ->
     start_ets(),
-    CertPath = "../test/bad_data.pem",
+    CertPath = "test/bad_data.pem",
     ?assertException(error, {badmatch, []}, load_certificate(CertPath)),
     ?assertEqual([{CertPath, []}], ets:lookup(esaml_certbin_cache, CertPath)).
 

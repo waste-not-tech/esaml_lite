@@ -1,15 +1,16 @@
-%% esaml - SAML for erlang
+%% esaml_lite - SAML for erlang
 %%
 %% Copyright (c) 2013, Alex Wilson and the University of Queensland
+%% Copyright (c) 2025, WasteNot Technologies Inc.
 %% All rights reserved.
 %%
 %% Distributed subject to the terms of the 2-clause BSD license, see
 %% the LICENSE file in the root of the distribution.
 
 %% @doc SAML Service Provider (SP) routines
--module(esaml_sp).
+-module(esaml_lite_sp).
 
--include("esaml.hrl").
+-include("esaml_lite.hrl").
 -include_lib("xmerl/include/xmerl.hrl").
 
 -export([setup/1, generate_authn_request/2, generate_authn_request/3, generate_metadata/1]).
@@ -18,7 +19,7 @@
 -export([validate_logout_request/2, validate_logout_response/2]).
 
 -type xml() :: #xmlElement{} | #xmlDocument{}.
--type dupe_fun() :: fun((esaml:assertion(), Digest :: binary()) -> ok | term()).
+-type dupe_fun() :: fun((esaml_lite:assertion(), Digest :: binary()) -> ok | term()).
 -type nameid_format() :: undefined | string().
 -export_type([dupe_fun/0]).
 
@@ -27,12 +28,12 @@
 add_xml_id(Xml) ->
     Xml#xmlElement{attributes = Xml#xmlElement.attributes ++ [
         #xmlAttribute{name = 'ID',
-            value = esaml_util:unique_id(),
+            value = esaml_lite_util:unique_id(),
             namespace = #xmlNamespace{}}
         ]}.
 
 %% @private
--spec get_entity_id(esaml:sp()) -> string().
+-spec get_entity_id(esaml_lite:sp()) -> string().
 get_entity_id(#esaml_sp{entity_id = EntityID, metadata_uri = MetaURI}) ->
     if (EntityID =:= undefined) ->
         MetaURI;
@@ -50,20 +51,20 @@ reorder_issuer(Elem) ->
 
 %% @doc Return an AuthnRequest as an XML element
 %% @deprecated Use generate_authn_request/3
--spec generate_authn_request(IdpURL :: string(), esaml:sp()) -> #xmlElement{}.
+-spec generate_authn_request(IdpURL :: string(), esaml_lite:sp()) -> #xmlElement{}.
 generate_authn_request(IdpURL, SP = #esaml_sp{}) ->
     generate_authn_request(IdpURL, SP, undefined).
 
 %% @doc Return an AuthnRequest as an XML element
--spec generate_authn_request(IdpURL :: string(), esaml:sp(), Format :: nameid_format()) -> #xmlElement{}.
+-spec generate_authn_request(IdpURL :: string(), esaml_lite:sp(), Format :: nameid_format()) -> #xmlElement{}.
 generate_authn_request(IdpURL,
         SP = #esaml_sp{metadata_uri = _MetaURI, consume_uri = ConsumeURI},
         Format) ->
     Now = erlang:localtime_to_universaltime(erlang:localtime()),
-    Stamp = esaml_util:datetime_to_saml(Now),
+    Stamp = esaml_lite_util:datetime_to_saml(Now),
     Issuer = get_entity_id(SP),
 
-    Xml = esaml:to_xml(#esaml_authnreq{issue_instant = Stamp,
+    Xml = esaml_lite:to_xml(#esaml_authnreq{issue_instant = Stamp,
                                        destination = IdpURL,
                                        issuer = Issuer,
                                        name_format = Format,
@@ -76,21 +77,21 @@ generate_authn_request(IdpURL,
 
 %% @doc Return a LogoutRequest as an XML element
 %% @deprecated Use generate_logout_request/4
--spec generate_logout_request(IdpURL :: string(), NameID :: string(), esaml:sp()) -> #xmlElement{}.
+-spec generate_logout_request(IdpURL :: string(), NameID :: string(), esaml_lite:sp()) -> #xmlElement{}.
 generate_logout_request(IdpURL, NameID, SP = #esaml_sp{}) ->
     SessionIndex = "",
     Subject = #esaml_subject{name = NameID},
     generate_logout_request(IdpURL, SessionIndex, Subject, SP).
 
 %% @doc Return a LogoutRequest as an XML element
--spec generate_logout_request(IdpURL :: string(), SessionIndex :: string(), esaml:subject(), esaml:sp()) -> #xmlElement{}.
+-spec generate_logout_request(IdpURL :: string(), SessionIndex :: string(), esaml_lite:subject(), esaml_lite:sp()) -> #xmlElement{}.
 generate_logout_request(IdpURL, SessionIndex, Subject = #esaml_subject{}, SP = #esaml_sp{metadata_uri = _MetaURI})
         when is_record(Subject, esaml_subject) ->
     Now = erlang:localtime_to_universaltime(erlang:localtime()),
-    Stamp = esaml_util:datetime_to_saml(Now),
+    Stamp = esaml_lite_util:datetime_to_saml(Now),
     Issuer = get_entity_id(SP),
 
-    Xml = esaml:to_xml(#esaml_logoutreq{issue_instant = Stamp,
+    Xml = esaml_lite:to_xml(#esaml_logoutreq{issue_instant = Stamp,
                                        destination = IdpURL,
                                        issuer = Issuer,
                                        name = Subject#esaml_subject.name,
@@ -106,13 +107,13 @@ generate_logout_request(IdpURL, SessionIndex, Subject = #esaml_subject{}, SP = #
     end.
 
 %% @doc Return a LogoutResponse as an XML element
--spec generate_logout_response(IdpURL :: string(), esaml:status_code(), esaml:sp()) -> #xmlElement{}.
+-spec generate_logout_response(IdpURL :: string(), esaml_lite:status_code(), esaml_lite:sp()) -> #xmlElement{}.
 generate_logout_response(IdpURL, Status, SP = #esaml_sp{metadata_uri = _MetaURI}) ->
     Now = erlang:localtime_to_universaltime(erlang:localtime()),
-    Stamp = esaml_util:datetime_to_saml(Now),
+    Stamp = esaml_lite_util:datetime_to_saml(Now),
     Issuer = get_entity_id(SP),
 
-    Xml = esaml:to_xml(#esaml_logoutresp{issue_instant = Stamp,
+    Xml = esaml_lite:to_xml(#esaml_logoutresp{issue_instant = Stamp,
                                        destination = IdpURL,
                                        issuer = Issuer,
                                        status = Status}),
@@ -123,10 +124,10 @@ generate_logout_response(IdpURL, Status, SP = #esaml_sp{metadata_uri = _MetaURI}
     end.
 
 %% @doc Return the SP metadata as an XML element
--spec generate_metadata(esaml:sp()) -> #xmlElement{}.
+-spec generate_metadata(esaml_lite:sp()) -> #xmlElement{}.
 generate_metadata(SP = #esaml_sp{org = Org, tech = Tech}) ->
     EntityID = get_entity_id(SP),
-    Xml = esaml:to_xml(#esaml_sp_metadata{
+    Xml = esaml_lite:to_xml(#esaml_sp_metadata{
         org = Org,
         tech = Tech,
         signed_requests = SP#esaml_sp.sp_sign_requests,
@@ -143,10 +144,10 @@ generate_metadata(SP = #esaml_sp{org = Org, tech = Tech}) ->
     end.
 
 %% @doc Initialize and validate an esaml_sp record
--spec setup(esaml:sp()) -> esaml:sp().
+-spec setup(esaml_lite:sp()) -> esaml_lite:sp().
 setup(SP = #esaml_sp{trusted_fingerprints = FPs, metadata_uri = MetaURI,
                      consume_uri = ConsumeURI}) ->
-    Fingerprints = esaml_util:convert_fingerprints(FPs),
+    Fingerprints = esaml_lite_util:convert_fingerprints(FPs),
     case MetaURI of "" -> error("must specify metadata URI"); _ -> ok end,
     case ConsumeURI of "" -> error("must specify consume URI"); _ -> ok end,
     if (SP#esaml_sp.key =:= undefined) andalso (SP#esaml_sp.sp_sign_requests) ->
@@ -160,12 +161,12 @@ setup(SP = #esaml_sp{trusted_fingerprints = FPs, metadata_uri = MetaURI,
     end.
 
 %% @doc Validate and parse a LogoutRequest element
--spec validate_logout_request(xml(), esaml:sp()) ->
-        {ok, esaml:logoutreq()} | {error, Reason :: term()}.
+-spec validate_logout_request(xml(), esaml_lite:sp()) ->
+        {ok, esaml_lite:logoutreq()} | {error, Reason :: term()}.
 validate_logout_request(Xml, SP = #esaml_sp{}) ->
     Ns = [{"samlp", 'urn:oasis:names:tc:SAML:2.0:protocol'},
           {"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}],
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         fun(X) ->
             case xmerl_xpath:string("/samlp:LogoutRequest", X, [{namespace, Ns}]) of
                 [#xmlElement{}] -> X;
@@ -182,7 +183,7 @@ validate_logout_request(Xml, SP = #esaml_sp{}) ->
             end
         end,
         fun(X) ->
-            case (catch esaml:decode_logout_request(X)) of
+            case (catch esaml_lite:decode_logout_request(X)) of
                 {ok, LR} -> LR;
                 {'EXIT', Reason} -> {error, Reason};
                 Err -> Err
@@ -191,13 +192,13 @@ validate_logout_request(Xml, SP = #esaml_sp{}) ->
     ], Xml).
 
 %% @doc Validate and parse a LogoutResponse element
--spec validate_logout_response(xml(), esaml:sp()) ->
-        {ok, esaml:logoutresp()} | {error, Reason :: term()}.
+-spec validate_logout_response(xml(), esaml_lite:sp()) ->
+        {ok, esaml_lite:logoutresp()} | {error, Reason :: term()}.
 validate_logout_response(Xml, SP = #esaml_sp{}) ->
     Ns = [{"samlp", 'urn:oasis:names:tc:SAML:2.0:protocol'},
           {"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'},
           {"ds", 'http://www.w3.org/2000/09/xmldsig#'}],
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         fun(X) ->
             case xmerl_xpath:string("/samlp:LogoutResponse", X, [{namespace, Ns}]) of
                 [#xmlElement{}] -> X;
@@ -216,7 +217,7 @@ validate_logout_response(Xml, SP = #esaml_sp{}) ->
             end
         end,
         fun(X) ->
-            case (catch esaml:decode_logout_response(X)) of
+            case (catch esaml_lite:decode_logout_response(X)) of
                 {ok, LR} -> LR;
                 {'EXIT', Reason} -> {error, Reason};
                 Err -> Err
@@ -227,8 +228,8 @@ validate_logout_response(Xml, SP = #esaml_sp{}) ->
     ], Xml).
 
 %% @doc Validate and decode an assertion envelope in parsed XML
--spec validate_assertion(xml(), esaml:sp()) ->
-        {ok, esaml:assertion()} | {error, Reason :: term()}.
+-spec validate_assertion(xml(), esaml_lite:sp()) ->
+        {ok, esaml_lite:assertion()} | {error, Reason :: term()}.
 validate_assertion(Xml, SP = #esaml_sp{}) ->
     validate_assertion(Xml, fun(_A, _Digest) -> ok end, SP).
 
@@ -236,13 +237,13 @@ validate_assertion(Xml, SP = #esaml_sp{}) ->
 %%
 %% The dupe_fun argument is intended to detect duplicate assertions
 %% in the case of a replay attack.
--spec validate_assertion(xml(), dupe_fun(), esaml:sp()) ->
-        {ok, esaml:assertion()} | {error, Reason :: term()}.
+-spec validate_assertion(xml(), dupe_fun(), esaml_lite:sp()) ->
+        {ok, esaml_lite:assertion()} | {error, Reason :: term()}.
 validate_assertion(Xml, DuplicateFun, SP = #esaml_sp{}) ->
     Ns = [{"samlp", 'urn:oasis:names:tc:SAML:2.0:protocol'},
           {"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}],
     SuccessStatus = "urn:oasis:names:tc:SAML:2.0:status:Success",
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         fun(X) ->
             case xmerl_xpath:string("/samlp:Response/samlp:Status/samlp:StatusCode/@Value", X, [{namespace, Ns}]) of
                 [StatusCode] ->
@@ -296,7 +297,7 @@ validate_assertion(Xml, DuplicateFun, SP = #esaml_sp{}) ->
             end
         end,
         fun(A) ->
-            case esaml:validate_assertion(A, SP#esaml_sp.consume_uri, get_entity_id(SP)) of
+            case esaml_lite:validate_assertion(A, SP#esaml_sp.consume_uri, get_entity_id(SP)) of
                 {ok, AR} -> AR;
                 {error, Reason} -> {error, Reason}
             end

@@ -1,13 +1,14 @@
-%% esaml - SAML for erlang
+%% esaml_lite - SAML for erlang
 %%
 %% Copyright (c) 2013, Alex Wilson and the University of Queensland
+%% Copyright (c) 2025, WasteNot Technologies Inc.
 %% All rights reserved.
 %%
 %% Distributed subject to the terms of the 2-clause BSD license, see
 %% the LICENSE file in the root of the distribution.
 
 %% @doc SAML HTTP binding handlers
--module(esaml_binding).
+-module(esaml_lite_binding).
 
 -export([decode_response/2, encode_http_redirect/4, encode_http_post/3, encode_http_post/4]).
 

@@ -1,19 +1,20 @@
-%% esaml - SAML for erlang
+%% esaml_lite - SAML for erlang
 %%
 %% Copyright (c) 2013, Alex Wilson and the University of Queensland
+%% Copyright (c) 2025, WasteNot Technologies Inc.
 %% All rights reserved.
 %%
 %% Distributed subject to the terms of the 2-clause BSD license, see
 %% the LICENSE file in the root of the distribution.
 
 %% @doc SAML for Erlang
--module(esaml).
+-module(esaml_lite).
 -behaviour(application).
 -behaviour(supervisor).
 
 -include_lib("xmerl/include/xmerl.hrl").
 -include_lib("public_key/include/public_key.hrl").
--include("esaml.hrl").
+-include("esaml_lite.hrl").
 
 -export([start/2, stop/1, init/1]).
 -export([stale_time/1]).
@@ -43,7 +44,7 @@
 -type status_code() :: success | request_error | response_error | bad_version | authn_failed | bad_attr | denied | bad_binding | unknown.
 -type version() :: string().
 -type datetime() :: string() | binary().
--type condition() :: {not_before, esaml:datetime()} | {not_on_or_after, esaml:datetime()} | {audience, string()}.
+-type condition() :: {not_before, esaml_lite:datetime()} | {not_on_or_after, esaml_lite:datetime()} | {audience, string()}.
 -type conditions() :: [condition()].
 -export_type([localized_string/0, name_format/0, logout_reason/0, status_code/0, version/0, datetime/0, conditions/0]).
 
@@ -58,8 +59,8 @@ stop(_State) ->
 %% @private
 init([]) ->
     DupeEts = {esaml_ets_table_owner,
-        {esaml_util, start_ets, []},
-        permanent, 5000, worker, [esaml]},
+        {esaml_lite_util, start_ets, []},
+        permanent, 5000, worker, [esaml_lite]},
     {ok,
         {{one_for_one, 60, 600},
         [DupeEts]}}.
@@ -70,7 +71,7 @@ config(N) -> config(N, undefined).
 %% @doc Retrieve a config record with default
 -spec config(Name :: atom(), Default :: term()) -> term().
 config(N, D) ->
-    case application:get_env(esaml, N) of
+    case application:get_env(esaml_lite, N) of
         {ok, V} -> V;
         _ -> D
     end.
@@ -154,7 +155,7 @@ decode_idp_metadata(Xml) ->
           {"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'},
           {"md", 'urn:oasis:names:tc:SAML:2.0:metadata'},
           {"ds", 'http://www.w3.org/2000/09/xmldsig#'}],
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         ?xpath_attr_required("/md:EntityDescriptor/@entityID", esaml_idp_metadata, entity_id, bad_entity),
         ?xpath_attr_required("/md:EntityDescriptor/md:IDPSSODescriptor/md:SingleSignOnService[@Binding='urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST']/@Location",
             esaml_idp_metadata, login_location, missing_sso_location),
@@ -173,7 +174,7 @@ decode_org(Xml) ->
     Ns = [{"samlp", 'urn:oasis:names:tc:SAML:2.0:protocol'},
           {"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'},
           {"md", 'urn:oasis:names:tc:SAML:2.0:metadata'}],
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         ?xpath_text_required("/md:Organization/md:OrganizationName/text()", esaml_org, name, bad_org),
         ?xpath_text("/md:Organization/md:OrganizationDisplayName/text()", esaml_org, displayname),
         ?xpath_text("/md:Organization/md:OrganizationURL/text()", esaml_org, url)
@@ -185,7 +186,7 @@ decode_contact(Xml) ->
     Ns = [{"samlp", 'urn:oasis:names:tc:SAML:2.0:protocol'},
           {"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'},
           {"md", 'urn:oasis:names:tc:SAML:2.0:metadata'}],
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         ?xpath_text_required("/md:ContactPerson/md:EmailAddress/text()", esaml_contact, email, bad_contact),
         ?xpath_text("/md:ContactPerson/md:GivenName/text()", esaml_contact, name),
         ?xpath_text_append("/md:ContactPerson/md:SurName/text()", esaml_contact, name, " ")
@@ -196,7 +197,7 @@ decode_contact(Xml) ->
 decode_logout_request(Xml) ->
     Ns = [{"samlp", 'urn:oasis:names:tc:SAML:2.0:protocol'},
           {"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}],
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         ?xpath_attr_required("/samlp:LogoutRequest/@Version", esaml_logoutreq, version, bad_version),
         ?xpath_attr_required("/samlp:LogoutRequest/@IssueInstant", esaml_logoutreq, issue_instant, bad_response),
         ?xpath_text_required("/samlp:LogoutRequest/saml:NameID/text()", esaml_logoutreq, name, bad_name),
@@ -212,7 +213,7 @@ decode_logout_request(Xml) ->
 decode_logout_response(Xml) ->
     Ns = [{"samlp", 'urn:oasis:names:tc:SAML:2.0:protocol'},
           {"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}],
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         ?xpath_attr_required("/samlp:LogoutResponse/@Version", esaml_logoutresp, version, bad_version),
         ?xpath_attr_required("/samlp:LogoutResponse/@IssueInstant", esaml_logoutresp, issue_instant, bad_response),
         ?xpath_attr_required("/samlp:LogoutResponse/samlp:Status/samlp:StatusCode/@Value", esaml_logoutresp, status, fun status_code_map/1, bad_response),
@@ -225,7 +226,7 @@ decode_logout_response(Xml) ->
 decode_response(Xml) ->
     Ns = [{"samlp", 'urn:oasis:names:tc:SAML:2.0:protocol'},
           {"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}],
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         ?xpath_attr_required("/samlp:Response/@Version", esaml_response, version, bad_version),
         ?xpath_attr_required("/samlp:Response/@IssueInstant", esaml_response, issue_instant, bad_response),
         ?xpath_attr("/samlp:Response/@Destination", esaml_response, destination),
@@ -239,7 +240,7 @@ decode_response(Xml) ->
 decode_assertion(Xml) ->
     Ns = [{"samlp", 'urn:oasis:names:tc:SAML:2.0:protocol'},
           {"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}],
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         ?xpath_attr_required("/saml:Assertion/@Version", esaml_assertion, version, bad_version),
         ?xpath_attr_required("/saml:Assertion/@IssueInstant", esaml_assertion, issue_instant, bad_assertion),
         ?xpath_attr_required("/saml:Assertion/saml:Subject/saml:SubjectConfirmation/saml:SubjectConfirmationData/@Recipient", esaml_assertion, recipient, bad_recipient),
@@ -253,7 +254,7 @@ decode_assertion(Xml) ->
 -spec decode_assertion_subject(#xmlElement{}) -> {ok, #esaml_subject{}} | {error, term()}.
 decode_assertion_subject(Xml) ->
     Ns = [{"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}],
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         ?xpath_text("/saml:Subject/saml:NameID/text()", esaml_subject, name),
         ?xpath_attr("/saml:Subject/saml:NameID/@NameQualifier", esaml_subject, name_qualifier, fun nameid_name_qualifier_map/1),
         ?xpath_attr("/saml:Subject/saml:NameID/@SPNameQualifier", esaml_subject, sp_name_qualifier, fun nameid_sp_name_qualifier_map/1),
@@ -266,7 +267,7 @@ decode_assertion_subject(Xml) ->
 -spec decode_assertion_conditions(#xmlElement{}) -> {ok, conditions()} | {error, term()}.
 decode_assertion_conditions(Xml) ->
     Ns = [{"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}],
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         fun(C) ->
             case xmerl_xpath:string("/saml:Conditions/@NotBefore", Xml, [{namespace, Ns}]) of
                 [#xmlAttribute{value = V}] -> [{not_before, V} | C]; _ -> C
@@ -309,7 +310,7 @@ decode_assertion_attributes(Xml) ->
 -spec decode_assertion_authn(#xmlElement{}) -> {ok, conditions()} | {error, term()}.
 decode_assertion_authn(Xml) ->
     Ns = [{"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}],
-    esaml_util:threaduntil([
+    esaml_lite_util:threaduntil([
         fun(C) ->
             case xmerl_xpath:string("/saml:AuthnStatement/@AuthnInstant", Xml, [{namespace, Ns}]) of
                 [#xmlAttribute{value = V}] -> [{authn_instant, V} | C]; _ -> C
@@ -336,13 +337,13 @@ decode_assertion_authn(Xml) ->
 %% @private
 -spec stale_time(#esaml_assertion{}) -> integer().
 stale_time(A) ->
-    esaml_util:thread([
+    esaml_lite_util:thread([
         fun(T) ->
             case A#esaml_assertion.subject of
                 #esaml_subject{notonorafter = ""} -> T;
                 #esaml_subject{notonorafter = Restrict} ->
                     Secs = calendar:datetime_to_gregorian_seconds(
-                        esaml_util:saml_to_datetime(Restrict)),
+                        esaml_lite_util:saml_to_datetime(Restrict)),
                     if (Secs < T) -> Secs; true -> T end
             end
         end,
@@ -352,7 +353,7 @@ stale_time(A) ->
                 undefined -> T;
                 Restrict ->
                     Secs = calendar:datetime_to_gregorian_seconds(
-                        esaml_util:saml_to_datetime(Restrict)),
+                        esaml_lite_util:saml_to_datetime(Restrict)),
                     if (Secs < T) -> Secs; true -> T end
             end
         end,
@@ -360,7 +361,7 @@ stale_time(A) ->
             if (T =:= none) ->
                 II = A#esaml_assertion.issue_instant,
                 IISecs = calendar:datetime_to_gregorian_seconds(
-                    esaml_util:saml_to_datetime(II)),
+                    esaml_lite_util:saml_to_datetime(II)),
                 IISecs + 5*60;
             true ->
                 T
@@ -387,7 +388,7 @@ validate_assertion(AssertionXml, Recipient, Audience) ->
         {error, Reason} ->
             {error, Reason};
         {ok, Assertion} ->
-            esaml_util:threaduntil([
+            esaml_lite_util:threaduntil([
                 fun(A) -> case A of
                     #esaml_assertion{version = "2.0"} -> A;
                     _ -> {error, bad_version}
@@ -434,7 +435,7 @@ to_xml(#esaml_authnreq{version = V, issue_instant = Time, destination = Dest,
     Ns = #xmlNamespace{nodes = [{"samlp", 'urn:oasis:names:tc:SAML:2.0:protocol'},
                                 {"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}]},
 
-    esaml_util:build_nsinfo(Ns, #xmlElement{name = 'samlp:AuthnRequest',
+    esaml_lite_util:build_nsinfo(Ns, #xmlElement{name = 'samlp:AuthnRequest',
         attributes = [#xmlAttribute{name = 'xmlns:samlp', value = proplists:get_value("samlp", Ns#xmlNamespace.nodes)},
                       #xmlAttribute{name = 'xmlns:saml', value = proplists:get_value("saml", Ns#xmlNamespace.nodes)},
                       #xmlAttribute{name = 'IssueInstant', value = Time},
@@ -471,7 +472,7 @@ to_xml(#esaml_logoutreq{version = V, issue_instant = Time, destination = Dest, i
             true -> [#xmlAttribute{name = 'Format', value = NameFormat}];
             false -> []
         end,
-    esaml_util:build_nsinfo(Ns, #xmlElement{name = 'samlp:LogoutRequest',
+    esaml_lite_util:build_nsinfo(Ns, #xmlElement{name = 'samlp:LogoutRequest',
         attributes = [#xmlAttribute{name = 'xmlns:samlp', value = proplists:get_value("samlp", Ns#xmlNamespace.nodes)},
                       #xmlAttribute{name = 'xmlns:saml', value = proplists:get_value("saml", Ns#xmlNamespace.nodes)},
                       #xmlAttribute{name = 'IssueInstant', value = Time},
@@ -491,7 +492,7 @@ to_xml(#esaml_logoutresp{version = V, issue_instant  = Time,
     destination = Dest, issuer = Issuer, status = Status}) ->
     Ns = #xmlNamespace{nodes = [{"samlp", 'urn:oasis:names:tc:SAML:2.0:protocol'},
                                 {"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}]},
-    esaml_util:build_nsinfo(Ns, #xmlElement{name = 'samlp:LogoutResponse',
+    esaml_lite_util:build_nsinfo(Ns, #xmlElement{name = 'samlp:LogoutResponse',
         attributes = [#xmlAttribute{name = 'xmlns:samlp', value = proplists:get_value("samlp", Ns#xmlNamespace.nodes)},
                       #xmlAttribute{name = 'xmlns:saml', value = proplists:get_value("saml", Ns#xmlNamespace.nodes)},
                       #xmlAttribute{name = 'IssueInstant', value = Time},
@@ -590,7 +591,7 @@ to_xml(#esaml_logoutresp{version = V, issue_instant  = Time,
           content = KeyDescriptorElems ++ SingleLogoutServiceElems ++ AssertionConsumerServiceElems
       },
 
-      esaml_util:build_nsinfo(Ns, #xmlElement{
+      esaml_lite_util:build_nsinfo(Ns, #xmlElement{
           name = 'md:EntityDescriptor',
           attributes = [
               #xmlAttribute{name = 'xmlns:md', value = atom_to_list(proplists:get_value("md", Ns#xmlNamespace.nodes))},
@@ -677,11 +678,11 @@ decode_unsolicited_in_response_to_test() ->
 validate_assertion_test() ->
     Now = erlang:localtime_to_universaltime(erlang:localtime()),
     DeathSecs = calendar:datetime_to_gregorian_seconds(Now) + 1,
-    Death = esaml_util:datetime_to_saml(calendar:gregorian_seconds_to_datetime(DeathSecs)),
+    Death = esaml_lite_util:datetime_to_saml(calendar:gregorian_seconds_to_datetime(DeathSecs)),
 
     Ns = #xmlNamespace{nodes = [{"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}]},
 
-    E1 = esaml_util:build_nsinfo(Ns, #xmlElement{name = 'saml:Assertion',
+    E1 = esaml_lite_util:build_nsinfo(Ns, #xmlElement{name = 'saml:Assertion',
         attributes = [#xmlAttribute{name = 'xmlns:saml', value = "urn:oasis:names:tc:SAML:2.0:assertion"}, #xmlAttribute{name = 'Version', value = "2.0"}, #xmlAttribute{name = 'IssueInstant', value = "now"}],
         content = [
             #xmlElement{name = 'saml:Subject', content = [
@@ -699,7 +700,7 @@ validate_assertion_test() ->
     {error, bad_recipient} = validate_assertion(E1, "foo", "something"),
     {error, bad_audience} = validate_assertion(E1, "foobar", "something"),
 
-    E2 = esaml_util:build_nsinfo(Ns, #xmlElement{name = 'saml:Assertion',
+    E2 = esaml_lite_util:build_nsinfo(Ns, #xmlElement{name = 'saml:Assertion',
         attributes = [#xmlAttribute{name = 'xmlns:saml', value = "urn:oasis:names:tc:SAML:2.0:assertion"}, #xmlAttribute{name = 'Version', value = "2.0"}, #xmlAttribute{name = 'IssueInstant', value = "now"}],
         content = [
             #xmlElement{name = 'saml:Subject', content = [
@@ -712,8 +713,8 @@ validate_assertion_test() ->
 
 validate_stale_assertion_test() ->
     Ns = #xmlNamespace{nodes = [{"saml", 'urn:oasis:names:tc:SAML:2.0:assertion'}]},
-    OldStamp = esaml_util:datetime_to_saml({{1990,1,1}, {1,1,1}}),
-    E1 = esaml_util:build_nsinfo(Ns, #xmlElement{name = 'saml:Assertion',
+    OldStamp = esaml_lite_util:datetime_to_saml({{1990,1,1}, {1,1,1}}),
+    E1 = esaml_lite_util:build_nsinfo(Ns, #xmlElement{name = 'saml:Assertion',
         attributes = [#xmlAttribute{name = 'xmlns:saml', value = "urn:oasis:names:tc:SAML:2.0:assertion"}, #xmlAttribute{name = 'Version', value = "2.0"}, #xmlAttribute{name = 'IssueInstant', value = "now"}],
         content = [
             #xmlElement{name = 'saml:Subject', content = [
